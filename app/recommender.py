@@ -1,20 +1,19 @@
 import pickle
+import pandas as pd
 
-# ==========================
-# LOAD MODEL
-# ==========================
+# ==========================================
+# LOAD MODELS
+# ==========================================
 
-movies = pickle.load(
-    open("models/movies.pkl", "rb")
-)
+with open("models/movies.pkl", "rb") as f:
+    movies = pickle.load(f)
 
-similarity = pickle.load(
-    open("models/similarity.pkl", "rb")
-)
+with open("models/similarity.pkl", "rb") as f:
+    similarity = pickle.load(f)
 
-# ==========================
-# HYBRID RECOMMENDER
-# ==========================
+# ==========================================
+# RECOMMENDER
+# ==========================================
 
 def recommend(
     movie_name,
@@ -34,10 +33,7 @@ def recommend(
         matches = movies[
             movies["title"]
             .str.lower()
-            .str.contains(
-                movie_name,
-                na=False
-            )
+            .str.contains(movie_name, na=False)
         ]
 
     if matches.empty:
@@ -54,133 +50,106 @@ def recommend(
         if i == index:
             continue
 
+        movie = movies.iloc[i]
+
+        # -------------------------
+        # Genre Filter
+        # -------------------------
+
         if genre != "All":
 
             genres = str(
-                movies.iloc[i]["genres"]
+                movie.get("genres", "")
             ).split("|")
 
             if genre not in genres:
                 continue
 
         rating = float(
-            movies.iloc[i]["avg_rating"]
+            movie.get("avg_rating", 0)
         )
 
         votes = float(
-            movies.iloc[i]["vote_count"]
+            movie.get("vote_count", 0)
         )
 
-        popularity = min(
-            votes / 500,
-            1
-        )
+        popularity = min(votes / 500, 1)
 
         hybrid_score = (
-
-            score * 0.60 +
-
-            (rating / 5) * 0.30 +
-
-            popularity * 0.10
-
+            score * 0.60
+            + (rating / 5) * 0.30
+            + popularity * 0.10
         )
 
         recommendations.append({
 
-            "title": movies.iloc[i]["title"],
+            "title": movie["title"],
 
             "tmdbId": int(
-                movies.iloc[i]["tmdbId"]
+                movie.get("tmdbId", 0)
             ),
 
             "rating": rating,
 
             "votes": votes,
 
+            "genres": movie.get(
+                "genres",
+                ""
+            ),
+
             "score": hybrid_score
 
         })
 
-    # ==========================
+    # -------------------------
     # SORTING
-    # ==========================
+    # -------------------------
 
     if sort_by == "Rating":
 
         recommendations.sort(
-
             key=lambda x: x["rating"],
-
             reverse=True
-
         )
 
     elif sort_by == "Popularity":
 
         recommendations.sort(
-
             key=lambda x: x["votes"],
-
             reverse=True
-
         )
 
     else:
 
         recommendations.sort(
-
             key=lambda x: x["score"],
-
             reverse=True
-
         )
 
     return recommendations[:top_n]
 
 
-# ==========================
+# ==========================================
 # TEST
-# ==========================
+# ==========================================
 
 if __name__ == "__main__":
 
-    movie = input("Movie : ")
+    movie = input("Enter Movie Name: ")
 
-    genre = input(
-        "Genre (All/Action/Comedy...) : "
-    )
+    results = recommend(movie)
 
-    sort_by = input(
-        "Sort (Hybrid Score/Rating/Popularity) : "
-    )
+    print("\nRecommendations\n")
 
-    result = recommend(
+    if len(results) == 0:
 
-        movie_name=movie,
+        print("No movies found.")
 
-        top_n=10,
+    else:
 
-        genre=genre,
+        for i, m in enumerate(results, start=1):
 
-        sort_by=sort_by
-
-    )
-
-    print()
-
-    for i, m in enumerate(result, start=1):
-
-        print(
-
-            f"{i}.",
-
-            m["title"],
-
-            f"⭐ {m['rating']:.2f}",
-
-            f"Votes={int(m['votes'])}",
-
-            f"Score={m['score']:.3f}"
-
-        )
+            print(
+                f"{i}. {m['title']} | ⭐ {m['rating']:.2f} | Score: {m['score']:.3f}"
+            )
